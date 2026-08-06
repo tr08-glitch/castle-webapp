@@ -1,0 +1,38 @@
+// Prisma スキーマ
+// ゲーム全体の状態は JSON (state列) にまとめて保存するシンプルな設計。
+// 正規化されたテーブル設計にすると本格的にはなるが、この規模のターン制
+// ゲームでは「1ゲーム=1行のJSONスナップショット」の方が実装・デバッグが
+// 容易で、フロントの型ともそのまま揃えられるため採用している。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Game {
+  id        String    @id @default(cuid())
+  code      String    @unique // 合流用の短いルームコード(例: "AB12")
+  state     Json // GameState全体(gameLogic.ts の GameState型)
+  status    String    @default("lobby") // lobby | playing | gameover
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  sessions PlayerSession[]
+}
+
+model PlayerSession {
+  id        String   @id @default(cuid())
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  seatIndex Int // players配列内でのインデックス(=Player.id)
+  name      String
+  token     String   @unique // クライアントがローカルに保持し、以後の操作に使う秘密トークン
+  isHost    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([gameId])
+}
